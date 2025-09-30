@@ -7,9 +7,58 @@ THE PROBLEM: the [dracut fido2](https://github.com/dracutdevs/dracut/blob/master
 
 This module adds the required libraries/files without the systemd full dependencies.
 
+## Build the ZBM EFI via the [build container](https://docs.zfsbootmenu.org/en/latest/general/container-building.html)
+
+Relying on the official `zbm-builder.sh` with small changes:
+
+```bash
+# ALWAYS run the build from the zfsbootmenu dir
+cd zfsbootmenu/
+./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf
+# Use official version:
+# -H Do not include host /etc/hostid in image
+# By default it uses the config: ${BUILD_DIRECTORY}/zbm-builder.conf
+  # -b <path>
+  #    Use an alternate build directory
+  #    (Default: current directory)
+# Choose the dracut config type (release or recovery):
+ln -s release.conf.d/ dracut.conf.d
+# For recovery, add another RUNTIME_ARGS for volume bind of 60crypt-ssh
+./zbm-builder.sh -H -i ghcr.io/zbm-dev/zbm-builder:20250129 -c ./zbm-builder.conf
+```
+
+Verify the unlock LUKS sh is available at boot time:
+
+```bash
+lsinitrd output-efi/vmlinuz-3.0.1_1.EFI | grep  luks
+# Should output:
+objcopy: /dev/null: file truncated
+-rwxrwxr-x   1 USER   USER       4281 Sep 30 09:28 libexec/hooks/early-setup.d/luks-unlock-fido2.sh
+```
+
+### Build custom docker image
+
+Instead of installing the VoidLinux packages at runtime, you can also build a custom image:
+
+```bash
+git clone --depth=1 https://github.com/zbm-dev/zfsbootmenu.git zbm-dev
+# Certain tag:
+git clone --branch v3.0.1 --depth 1 https://github.com/zbm-dev/zfsbootmenu.git zbm-dev
+
+cd zbm-dev
+# ALWAYS run the build from the root dir of zbm-dev/zfsbootmenu 
+docker buildx build \
+  -f releng/docker/Dockerfile \
+  --build-arg PACKAGES="libfido2 sbsigntool" \
+  -t zbm-dev/zbm-builder-custom:latest .
+```
+
+Then use that image for all `zbm-builder.sh` commands, by using the `-i` flag so: `-i zbm-dev/zbm-builder-custom:latest`
+
 ## Requirements
 
 - [libfido2](https://developers.yubico.com/libfido2/) - on Debian: `apt install fido2-tools`
+  - on VoidLinux `xbps-install libfido2` (current [version 1.16.0_2](https://voidlinux.pkgs.org/current/voidlinux-main-x86_64/libfido2-1.16.0_2.x86_64.xbps.html))
 - cryptsetup (or if on testing branch: systemd-cryptsetup)
 
 ```bash

@@ -90,6 +90,8 @@ tasks:
       - rm -rf /etc/zfsbootmenu/dracut.conf.d
       - mkdir -p /etc/zfsbootmenu/dracut.conf.d
       - rm -rf /etc/zfsbootmenu/hooks
+      # Remove generated file from zbm-builder.sh if it's available!
+      - test -e zfsbootmenu/dracut.conf.d/user_hooks.conf && rm zfsbootmenu/dracut.conf.d/user_hooks.conf
 
   copy-release-config:
     desc: Clean & copy release build configuration for ZFSBootMenu

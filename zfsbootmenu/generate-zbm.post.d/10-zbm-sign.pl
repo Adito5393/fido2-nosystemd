@@ -35,7 +35,11 @@ my $Unsigned;
 my $SignMethod;
 
 my $ypp         = YAML::PP->new( boolean => 'boolean' );
-my $config      = $ypp->load_file('/etc/zfsbootmenu/config.yaml');
+# Check if file is missing & use the default zbm-builder.sh path
+my $config_file = -e "/etc/zfsbootmenu/config.yaml"
+                  ? "/etc/zfsbootmenu/config.yaml"
+                  : "/build/config.yaml";
+my $config      = $ypp->load_file($config_file);
 my $EFI         = $config->{EFI};
 my $EFI_Enabled = $EFI->{Enabled};
 if ( !$EFI_Enabled ) {
@@ -46,7 +50,7 @@ my $ZBM    = $EFI->{ImageDir};
 my $Global = $config->{Global};
 my $ESP    = $Global->{BootMountPoint};
 
-my $SecureBoot     = $config->{SecureBoot} or die "No config found, please edit /etc/zfsbootmenu/config.yaml";
+my $SecureBoot     = $config->{SecureBoot} or die "No config found, please edit /etc/zfsbootmenu/config.yaml or /build/config.yaml";
 my $KeyFileName    = $SecureBoot->{KeyFileName};
 my $CrtFileName    = $SecureBoot->{CrtFileName};
 my $SignBackups    = $SecureBoot->{SignBackup};
