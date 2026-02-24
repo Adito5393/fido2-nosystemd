@@ -73,8 +73,8 @@ tasks:
       - rm -f /boot/refind_linux.conf
       - |
           cat << EOF > /boot/efi/EFI/zbm/refind_linux.conf
-          "Boot default"  "loglevel=7 zbm.timeout=60"
-          "Boot to menu"  "quiet loglevel=0 zbm.show"
+          "Boot default"  "loglevel=7 zbm.timeout=60 initcall_blacklist=dw_i2c_init_driver,dw_i2c_driver_init"
+          "Boot to menu"  "quiet loglevel=0 zbm.show initcall_blacklist=dw_i2c_init_driver,dw_i2c_driver_init"
           EOF
 
   initial-setup:configure-dropbear:
@@ -91,7 +91,7 @@ tasks:
       - mkdir -p /etc/zfsbootmenu/dracut.conf.d
       - rm -rf /etc/zfsbootmenu/hooks
       # Remove generated file from zbm-builder.sh if it's available!
-      - test -e zfsbootmenu/dracut.conf.d/user_hooks.conf && rm zfsbootmenu/dracut.conf.d/user_hooks.conf
+      - rm -f zfsbootmenu/dracut.conf.d/user_hooks.conf
 
   copy-release-config:
     desc: Clean & copy release build configuration for ZFSBootMenu
