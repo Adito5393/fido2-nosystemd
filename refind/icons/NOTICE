@@ -1,0 +1,9 @@
+os_zbm.png is a 128×128 conversion of the official ZFSBootMenu graphical logo
+without text:
+
+  https://github.com/zbm-dev/zfsbootmenu/blob/master/media/logos/Logo_Colors_NoText.svg
+
+Copyright (c) 2019 Zach Dykstra, 2020-2023 ZFSBootMenu Team
+
+Licensed under the MIT License. See the upstream LICENSE:
+https://github.com/zbm-dev/zfsbootmenu/blob/master/LICENSE

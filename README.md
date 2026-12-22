@@ -22,15 +22,15 @@ cd zfsbootmenu/
   #    Use an alternate build directory
   #    (Default: current directory)
 # Choose the dracut config type (release or recovery):
-ln -s release.conf.d/ dracut.conf.d
+ln -sfn release.conf.d/ dracut.conf.d
 # For recovery, add another RUNTIME_ARGS for volume bind of 60crypt-ssh
-./zbm-builder.sh -H -i ghcr.io/zbm-dev/zbm-builder:20250129 -c ./zbm-builder.conf
+./zbm-builder.sh -H -i ghcr.io/zbm-dev/zbm-builder:20250129 -c ./zbm-builder.conf -- --debug --prefix vmlinuz-release
 ```
 
 Verify the unlock LUKS sh is available at boot time:
 
 ```bash
-lsinitrd output-efi/vmlinuz-3.0.1_1.EFI | grep  luks
+lsinitrd output-efi/vmlinuz-release.EFI | grep  luks
 # Should output:
 objcopy: /dev/null: file truncated
 -rwxrwxr-x   1 USER   USER       4281 Sep 30 09:28 libexec/hooks/early-setup.d/luks-unlock-fido2.sh
@@ -154,7 +154,7 @@ ldd /usr/lib/x86_64-linux-gnu/cryptsetup/libcryptsetup-token-systemd-fido2.so
 ### Dracut Diagnostics
 
 ```bash
-lsinitrd /boot/efi/EFI/ZBM/vmlinuz-2.3.0_3.EFI
+lsinitrd /boot/efi/EFI/zbm/vmlinuz-release.EFI
 lsinitrd /boot/initrd.img-6.9.9-amd64 -f etc/crypttab
 ```
 
@@ -198,17 +198,14 @@ mkdir -p /etc/cmdline.d
 echo "ip=dhcp rd.neednet=1 loglevel=7 zbm.timeout=60" > /etc/cmdline.d/dracut-network.conf
 ```
 
-Or if you use refind:
+Or if you use rEFInd, install it and then write the static boot entries:
 
 ```bash
 refind-install
-rm /boot/refind_linux.conf
-
-cat << EOF > /boot/efi/EFI/ZBM/refind_linux.conf
-"Boot with network"  "ip=dhcp rd.neednet=1 loglevel=7 zbm.timeout=60"
-"Boot to menu"  "quiet loglevel=0 zbm.show"
-EOF
+task initial-setup:configure-refind
 ```
+
+`task initial-setup:configure-refind` writes `/boot/efi/EFI/refind/refind.conf` with `scanfor manual`, installs the ZFSBootMenu icon, and adds a Windows entry only when a Microsoft EFI loader is found. If more than one Windows ESP is detected, rerun with `WINDOWS_ESP_PARTUUID=<partuuid>`. Repeated runs overwrite the same files.
 
 Configuring Dropbear
 
@@ -223,28 +220,30 @@ done
 ln -s "${HOME}/.ssh/authorized_keys" /etc/dropbear/root_key
 ```
 
-Build it:
+Build it with native ZFSBootMenu prefixes and unversioned EFI names (`EFI.Versions: false`). Each rebuild keeps one automatic backup:
 
 ```bash
-# Clean up old configs:
-rm -rf /etc/zfsbootmenu/dracut.conf.d
-mkdir -p /etc/zfsbootmenu/dracut.conf.d
-# For release build:
-cp zfsbootmenu/release.conf.d/*.conf /etc/zfsbootmenu/dracut.conf.d/
-# For recovery with remote access:
-cp zfsbootmenu/recovery.conf.d/*.conf /etc/zfsbootmenu/dracut.conf.d/
+# Release: vmlinuz-release.EFI and vmlinuz-release-backup.EFI
+task copy-release-config
+task generate-zbm
 
-generate-zbm --debug
+# Recovery with SSH: vmlinuz-recovery.EFI and vmlinuz-recovery-backup.EFI
+# Restores the release dracut configuration afterwards, including on failure.
+task generate-zbm-recovery
 ```
 
-After testing it, rename it to avoid future builds pruning it:
+The same prefixes apply to container builds:
 
 ```bash
-cd /boot/efi/EFI/ZBM
-mv vmlinuz-2.3.0_BUILD_NUMBER.EFI vmlinuz-recovery.EFI
-# Or for release:
-mv vmlinuz-2.3.0_BUILD_NUMBER.EFI vmlinuz-release.EFI
+cd zfsbootmenu/
+ln -sfn release.conf.d/ dracut.conf.d
+./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf -- --debug --prefix vmlinuz-release
+# Recovery:
+ln -sfn recovery.conf.d/ dracut.conf.d
+./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf -- --debug --prefix vmlinuz-recovery
 ```
+
+Kernel parameters, including `initcall_blacklist=dw_i2c_init_driver,dw_i2c_driver_init`, are embedded in the signed EFI bundles through `Kernel.CommandLine`. Secure Boot signing still runs from the generate-zbm post hooks and signs backup images when `SecureBoot.SignBackup` is true.
 
 ## Resources
 
@@ -253,4 +252,5 @@ mv vmlinuz-2.3.0_BUILD_NUMBER.EFI vmlinuz-release.EFI
 - [mdcurtis/dracut-earlyssh](https://github.com/mdcurtis/dracut-earlyssh) - dracut initramfs module to start sshd on early boot to enter encryption passphrase
 - [KorewaKiyo/zfsbootmenu-sb](https://github.com/KorewaKiyo/zfsbootmenu-sb)
 - rEFInd [Controlling Secure Boot](https://www.rodsbooks.com/efi-bootloaders/controlling-sb.html)
+- ZFSBootMenu logo: [media/logos/Logo_Colors_NoText.svg](https://github.com/zbm-dev/zfsbootmenu/blob/master/media/logos/Logo_Colors_NoText.svg) (MIT; see `refind/icons/NOTICE`)
 - [Fedora on ZFS root with Secure Boot enabled](https://gist.github.com/techhazard/e5feca0535317d2a94a6f086433d3a25)
