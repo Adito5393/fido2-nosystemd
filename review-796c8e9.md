@@ -1,3 +1,13 @@
+---
+model: GPT-6.3 Astra
+model_id: gpt-6.3-astra
+reasoning_effort: high
+reasoning_effort_value: null
+generated: 2026-12-22
+reviewed_commit: 796c8e9
+source_review: null
+---
+
 # Review of 796c8e9 — Use native ZBM EFI names and static rEFInd boot entries
 
 What this change does: Commit `796c8e9` gives release and recovery images fixed filenames, keeps one previous version of each, and replaces automatic rEFInd discovery with a static boot menu. It also detects Windows installations and restores the release configuration after recovery builds.
