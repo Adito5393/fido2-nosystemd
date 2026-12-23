@@ -68,6 +68,9 @@ tasks:
 
   initial-setup:configure-refind:
     desc: Configure rEFInd for ZFSBootMenu
+    preconditions:
+      - sh: mountpoint -q /boot/efi
+        msg: /boot/efi is not mounted
     cmds:
       # - refind-install
       - rm -f /boot/refind_linux.conf /boot/efi/EFI/zbm/refind_linux.conf
@@ -80,6 +83,7 @@ tasks:
 
         if [ -z "${windows_partuuid}" ]; then
           matches=""
+          devices="$(lsblk -nrpo PATH,FSTYPE,PARTUUID)"
           while read -r path fstype partuuid; do
             [ "${fstype}" = "vfat" ] || continue
             [ -n "${partuuid}" ] || continue
@@ -87,13 +91,10 @@ tasks:
             tmp=""
             if [ -z "${mnt}" ]; then
               tmp="$(mktemp -d)"
-              if ! mount -o ro,nosuid,nodev,noexec "${path}" "${tmp}"; then
-                rmdir "${tmp}"
-                continue
-              fi
+              mount -o ro,nosuid,nodev,noexec "${path}" "${tmp}"
               mnt="${tmp}"
             fi
-            if [ -n "$(find "${mnt}" -maxdepth 4 -iname bootmgfw.efi -print -quit)" ]; then
+            if [ -f "${mnt}/EFI/Microsoft/Boot/bootmgfw.efi" ]; then
               case " ${matches} " in
                 *" ${partuuid} "*) ;;
                 *) matches="${matches} ${partuuid}" ;;
@@ -103,7 +104,7 @@ tasks:
               umount "${tmp}"
               rmdir "${tmp}"
             fi
-          done < <(lsblk -nrpo PATH,FSTYPE,PARTUUID)
+          done <<< "${devices}"
 
           set -- ${matches}
           if [ "$#" -gt 1 ]; then
@@ -120,9 +121,9 @@ tasks:
           windows_entry="
 
         menuentry \"Windows 11\" {
+            icon /EFI/refind/icons/os_win.png
             volume ${windows_partuuid}
             loader /EFI/Microsoft/Boot/bootmgfw.efi
-            icon /EFI/refind/icons/os_win.png
         }"
         fi
 
@@ -163,7 +164,7 @@ tasks:
       - mkdir -p /etc/zfsbootmenu/dracut.conf.d
       - rm -rf /etc/zfsbootmenu/hooks
       # Remove generated file from zbm-builder.sh if it's available!
-      - rm -f zfsbootmenu/dracut.conf.d/user_hooks.conf
+      - rm -f zfsbootmenu/release.conf.d/user_hooks.conf
 
   copy-release-config:
     desc: Clean & copy release build configuration for ZFSBootMenu
@@ -173,22 +174,14 @@ tasks:
       - cp zfsbootmenu/config.yaml /etc/zfsbootmenu/config.yaml
       - cp -r zfsbootmenu/hooks /etc/zfsbootmenu/
 
-  copy-recovery-config:
-    desc: Clean & copy recovery build configuration for ZFSBootMenu with remote access
-    cmds:
-      - task: clean-old-configs
-      - cp zfsbootmenu/recovery.conf.d/*.conf /etc/zfsbootmenu/dracut.conf.d/
-      - cp zfsbootmenu/config.yaml /etc/zfsbootmenu/config.yaml
-      - cp -r zfsbootmenu/hooks /etc/zfsbootmenu/
-
   generate-zbm:
     desc: Generate ZFSBootMenu release EFI
     cmds:
       - generate-zbm --debug --prefix vmlinuz-release
 
   generate-zbm-recovery:
-    desc: Generate ZFSBootMenu recovery EFI and restore the release configuration
+    desc: Generate ZFSBootMenu recovery EFI (release config in /etc stays untouched)
     cmds:
-      - defer: { task: copy-release-config }
-      - task: copy-recovery-config
-      - generate-zbm --debug --prefix vmlinuz-recovery
+      # Remove generated file from zbm-builder.sh if it's available!
+      - rm -f zfsbootmenu/recovery.conf.d/user_hooks.conf
+      - generate-zbm --debug --prefix vmlinuz-recovery --confd "{{.TASKFILE_DIR}}/zfsbootmenu/recovery.conf.d"

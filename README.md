@@ -14,7 +14,6 @@ Relying on the official `zbm-builder.sh` with small changes:
 ```bash
 # ALWAYS run the build from the zfsbootmenu dir
 cd zfsbootmenu/
-./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf
 # Use official version:
 # -H Do not include host /etc/hostid in image
 # By default it uses the config: ${BUILD_DIRECTORY}/zbm-builder.conf
@@ -211,13 +210,7 @@ Configuring Dropbear
 
 ```bash
 apt install dropbear
-
-mkdir -p /etc/dropbear
-for keytype in rsa ecdsa ed25519; do
-    dropbearkey -t "${keytype}" -f "/etc/dropbear/dropbear_${keytype}_host_zbm_key"
-done
-
-ln -s "${HOME}/.ssh/authorized_keys" /etc/dropbear/root_key
+task initial-setup:configure-dropbear
 ```
 
 Build it with native ZFSBootMenu prefixes and unversioned EFI names (`EFI.Versions: false`). Each rebuild keeps one automatic backup:
@@ -228,7 +221,7 @@ task copy-release-config
 task generate-zbm
 
 # Recovery with SSH: vmlinuz-recovery.EFI and vmlinuz-recovery-backup.EFI
-# Restores the release dracut configuration afterwards, including on failure.
+# Builds from zfsbootmenu/recovery.conf.d via --confd; the release config in /etc stays untouched.
 task generate-zbm-recovery
 ```
 
@@ -238,9 +231,6 @@ The same prefixes apply to container builds:
 cd zfsbootmenu/
 ln -sfn release.conf.d/ dracut.conf.d
 ./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf -- --debug --prefix vmlinuz-release
-# Recovery:
-ln -sfn recovery.conf.d/ dracut.conf.d
-./zbm-builder.sh -H -i zbm-dev/zbm-builder-custom:latest -c ./zbm-builder.conf -- --debug --prefix vmlinuz-recovery
 ```
 
 Kernel parameters, including `initcall_blacklist=dw_i2c_init_driver,dw_i2c_driver_init`, are embedded in the signed EFI bundles through `Kernel.CommandLine`. Secure Boot signing still runs from the generate-zbm post hooks and signs backup images when `SecureBoot.SignBackup` is true.
